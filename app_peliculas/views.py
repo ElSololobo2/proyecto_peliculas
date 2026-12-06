@@ -1,8 +1,8 @@
-
-# ==========================================================================
-# IMPORTACIONES
-# ==========================================================================
-
+from django.contrib import messages
+from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.models import Permission, User
+from django.contrib.contenttypes.models import ContentType
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
@@ -11,18 +11,41 @@ from .models import Pelicula
 
 
 # ==========================================================================
+# 0. AUTENTICACIÓN (LOGIN / LOGOUT)
+# ==========================================================================
+
+def iniciar_sesion(request):
+    if request.user.is_authenticated:
+        return redirect('lista_peliculas')
+
+    if request.method == 'POST':
+        usuario = request.POST.get('username')
+        contrasena = request.POST.get('password')
+        user = authenticate(request, username=usuario, password=contrasena)
+
+        if user is not None:
+            login(request, user)
+            return redirect('lista_peliculas')
+        else:
+            messages.error(request, 'Usuario o contraseña incorrectos.')
+
+    return render(request, 'app_peliculas/login.html')
+
+
+def cerrar_sesion(request):
+    logout(request)
+    return redirect('login')
+
+
+# ==========================================================================
 # 1. REGISTRAR Y EDITAR PELÍCULAS (CREATE / UPDATE)
 # ==========================================================================
 
+@login_required
 def lista_peliculas(request):
-
-    # Comprobar si se recibió información mediante el formulario.
     if request.method == 'POST':
-
-        # Obtener el ID oculto para identificar si se editará un registro.
         pelicula_id = request.POST.get('pelicula_id')
 
-        # Capturar los datos enviados desde el formulario.
         titulo = request.POST.get('titulo')
         genero = request.POST.get('genero')
         comentarios = request.POST.get('comentarios')
@@ -31,17 +54,14 @@ def lista_peliculas(request):
         estado = request.POST.get('estado') or 'Disponible'
         precio_renta = request.POST.get('precio_renta') or 0
 
-        # Verificar que se haya proporcionado un título.
         if titulo:
-
             if pelicula_id:
-                # ----------------------------------------------------------
-                # EDITAR (UPDATE): Actualizar una película existente.
-                # ----------------------------------------------------------
+                # Validar permiso de MODIFICAR (UPDATE)
+                if not request.user.has_perm('app_peliculas.change_pelicula'):
+                    messages.error(request, 'No tienes permiso para modificar películas.')
+                    return redirect('lista_peliculas')
 
                 pelicula = get_object_or_404(Pelicula, id=pelicula_id)
-
-                # Asignar los nuevos valores a los campos del registro.
                 pelicula.titulo = titulo
                 pelicula.genero = genero
                 pelicula.comentarios = comentarios
@@ -49,14 +69,14 @@ def lista_peliculas(request):
                 pelicula.cantidad = int(cantidad)
                 pelicula.estado = estado
                 pelicula.precio_renta = int(precio_renta)
-
-                # Guardar los cambios en la base de datos.
                 pelicula.save()
+                messages.success(request, 'Película actualizada correctamente.')
 
             else:
-                # ----------------------------------------------------------
-                # REGISTRAR (CREATE): Crear una nueva película.
-                # ----------------------------------------------------------
+                # Validar permiso de AGREGAR (INSERT)
+                if not request.user.has_perm('app_peliculas.add_pelicula'):
+                    messages.error(request, 'No tienes permiso para agregar películas.')
+                    return redirect('lista_peliculas')
 
                 Pelicula.objects.create(
                     titulo=titulo,
@@ -67,35 +87,40 @@ def lista_peliculas(request):
                     estado=estado,
                     precio_renta=int(precio_renta),
                 )
+                messages.success(request, 'Película registrada correctamente.')
 
-        # Regresar al catálogo después de registrar o editar.
         return redirect('lista_peliculas')
 
-    # Obtener todos los registros de películas.
-    peliculas = Pelicula.objects.all()
+    # Validar permiso de SELECCIÓN (SELECT) para ver el catálogo
+    puede_ver = request.user.has_perm('app_peliculas.view_pelicula')
+    peliculas = Pelicula.objects.all() if puede_ver else []
 
-    # Mostrar el catálogo y enviar la lista de películas al HTML.
     return render(
         request,
         'app_peliculas/lista_peliculas.html',
-        {'peliculas': peliculas}
+        {
+            'peliculas': peliculas,
+            'puede_ver': puede_ver,
+        }
     )
 
 
 # ==========================================================================
-# 2. CONSULTAR PELÍCULAS (READ)
+# 2. CONSULTAR PELÍCULAS (READ / SELECT)
 # ==========================================================================
 
+@login_required
 def consultar_pelicula(request):
+    if not request.user.has_perm('app_peliculas.view_pelicula'):
+        return JsonResponse({
+            'encontrada': False,
+            'mensaje': 'No tienes permiso de selección (SELECT) para consultar películas.',
+        })
 
-    # Obtener el ID enviado desde el formulario de consulta.
     id_pelicula = request.GET.get('id')
 
     try:
-        # Buscar la película correspondiente al ID proporcionado.
         pelicula = Pelicula.objects.get(id=id_pelicula)
-
-        # Enviar los datos encontrados en formato JSON.
         return JsonResponse({
             'encontrada': True,
             'id': pelicula.id,
@@ -109,7 +134,6 @@ def consultar_pelicula(request):
         })
 
     except (Pelicula.DoesNotExist, ValueError, TypeError):
-        # Informar cuando no se encuentre una película con ese ID.
         return JsonResponse({
             'encontrada': False,
             'mensaje': 'No se encontró ninguna película con ese ID.',
@@ -120,14 +144,144 @@ def consultar_pelicula(request):
 # 3. ELIMINAR PELÍCULAS (DELETE)
 # ==========================================================================
 
+@login_required
 @require_POST
 def eliminar_pelicula(request, pelicula_id):
+    if not request.user.has_perm('app_peliculas.delete_pelicula'):
+        messages.error(request, 'No tienes permiso para eliminar películas.')
+        return redirect('lista_peliculas')
 
-    # Buscar la película por su ID; si no existe, devolver error 404.
     pelicula = get_object_or_404(Pelicula, id=pelicula_id)
-
-    # Eliminar el registro seleccionado de la base de datos.
     pelicula.delete()
-
-    # Regresar al catálogo después de completar la eliminación.
+    messages.success(request, 'Película eliminada.')
     return redirect('lista_peliculas')
+
+
+# ==========================================================================
+# 4. ADMINISTRACIÓN DE USUARIOS Y PRIVILEGIOS (PRÁCTICA 8 - PUNTO 4)
+# ==========================================================================
+
+def _obtener_permisos_pelicula():
+    content_type = ContentType.objects.get_for_model(Pelicula)
+    return {
+        'select': Permission.objects.get(content_type=content_type, codename='view_pelicula'),
+        'insert': Permission.objects.get(content_type=content_type, codename='add_pelicula'),
+        'update': Permission.objects.get(content_type=content_type, codename='change_pelicula'),
+        'delete': Permission.objects.get(content_type=content_type, codename='delete_pelicula'),
+    }
+
+
+@login_required
+def administrar_usuarios(request):
+    # Solo administradores (is_staff o superuser) pueden entrar a esta ventana
+    if not request.user.is_staff:
+        messages.error(request, 'Acceso denegado: solo administradores pueden gestionar usuarios.')
+        return redirect('lista_peliculas')
+
+    permisos_map = _obtener_permisos_pelicula()
+
+    if request.method == 'POST':
+        username = request.POST.get('username', '').strip()
+        password = request.POST.get('password', '').strip()
+        es_admin = request.POST.get('es_admin') == 'on'
+
+        if not username or not password:
+            messages.error(request, 'Debes ingresar usuario y contraseña.')
+            return redirect('administrar_usuarios')
+
+        if User.objects.filter(username=username).exists():
+            messages.error(request, f'El usuario "{username}" ya existe.')
+            return redirect('administrar_usuarios')
+
+        nuevo_usuario = User.objects.create_user(username=username, password=password)
+        nuevo_usuario.is_staff = es_admin
+        nuevo_usuario.save()
+
+        # Asignar los privilegios marcados en el formulario (GRANT)
+        if request.POST.get('perm_select'):
+            nuevo_usuario.user_permissions.add(permisos_map['select'])
+        if request.POST.get('perm_insert'):
+            nuevo_usuario.user_permissions.add(permisos_map['insert'])
+        if request.POST.get('perm_update'):
+            nuevo_usuario.user_permissions.add(permisos_map['update'])
+        if request.POST.get('perm_delete'):
+            nuevo_usuario.user_permissions.add(permisos_map['delete'])
+
+        messages.success(request, f'Usuario "{username}" creado correctamente.')
+        return redirect('administrar_usuarios')
+
+    # Preparar datos de todos los usuarios para la tabla
+    usuarios_info = []
+    for u in User.objects.all().order_by('id'):
+        p_select = u.has_perm('app_peliculas.view_pelicula')
+        p_insert = u.has_perm('app_peliculas.add_pelicula')
+        p_update = u.has_perm('app_peliculas.change_pelicula')
+        p_delete = u.has_perm('app_peliculas.delete_pelicula')
+
+        tiene_especiales = u.is_superuser or u.is_staff or p_insert or p_update or p_delete
+
+        usuarios_info.append({
+            'obj': u,
+            'p_select': p_select,
+            'p_insert': p_insert,
+            'p_update': p_update,
+            'p_delete': p_delete,
+            'tiene_especiales': tiene_especiales,
+        })
+
+    return render(
+        request,
+        'app_peliculas/admin_usuarios.html',
+        {'usuarios_info': usuarios_info}
+    )
+
+
+@login_required
+@require_POST
+def actualizar_permisos(request, user_id):
+    if not request.user.is_staff:
+        return redirect('lista_peliculas')
+
+    usuario = get_object_or_404(User, id=user_id)
+    if usuario.is_superuser:
+        messages.error(request, 'No se pueden modificar los permisos del superusuario principal.')
+        return redirect('administrar_usuarios')
+
+    permisos_map = _obtener_permisos_pelicula()
+
+    # GRANT o REVOKE según las casillas enviadas
+    acciones = [
+        ('perm_select', permisos_map['select']),
+        ('perm_insert', permisos_map['insert']),
+        ('perm_update', permisos_map['update']),
+        ('perm_delete', permisos_map['delete']),
+    ]
+
+    for campo, permiso in acciones:
+        if request.POST.get(campo):
+            usuario.user_permissions.add(permiso)
+        else:
+            usuario.user_permissions.remove(permiso)
+
+    usuario.is_staff = (request.POST.get('es_admin') == 'on')
+    usuario.save()
+
+    messages.success(request, f'Privilegios de "{usuario.username}" actualizados.')
+    return redirect('administrar_usuarios')
+
+
+@login_required
+@require_POST
+def eliminar_usuario(request, user_id):
+    if not request.user.is_staff:
+        return redirect('lista_peliculas')
+
+    usuario = get_object_or_404(User, id=user_id)
+    if usuario == request.user or usuario.is_superuser:
+        messages.error(request, 'No puedes eliminar tu propia cuenta ni al superusuario.')
+        return redirect('administrar_usuarios')
+
+    nombre = usuario.username
+    usuario.delete()
+    messages.success(request, f'Cuenta "{nombre}" eliminada.')
+    return redirect('administrar_usuarios')
