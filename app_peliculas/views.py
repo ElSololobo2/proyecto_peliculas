@@ -6,6 +6,8 @@ from django.contrib.contenttypes.models import ContentType
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect
 
 from .models import Pelicula
 
@@ -151,11 +153,17 @@ def eliminar_pelicula(request, pelicula_id):
         messages.error(request, 'No tienes permiso para eliminar películas.')
         return redirect('lista_peliculas')
 
-    pelicula = get_object_or_404(Pelicula, id=pelicula_id)
-    pelicula.delete()
-    messages.success(request, 'Película eliminada.')
-    return redirect('lista_peliculas')
+    try:
+        with transaction.atomic():
+            pelicula = get_object_or_404(Pelicula, id=pelicula_id)
+            pelicula.delete()
+            # Descomenta la línea de abajo para probar el rollback si quieren xd:
+            # raise Exception("Prueba de rollback")
+        messages.success(request, 'Película eliminada.')
+    except Exception as e:
+        messages.error(request, f'No se pudo eliminar la película (se revirtieron los cambios): {e}')
 
+    return redirect('lista_peliculas')
 
 # ==========================================================================
 # 4. ADMINISTRACIÓN DE USUARIOS Y PRIVILEGIOS (PRÁCTICA 8 - PUNTO 4)
@@ -284,4 +292,5 @@ def eliminar_usuario(request, user_id):
     nombre = usuario.username
     usuario.delete()
     messages.success(request, f'Cuenta "{nombre}" eliminada.')
-    return redirect('administrar_usuarios')
+    return redirect('administrar_usuarios') 
+
