@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CineRent Pro - Sistema de Renta{% endblock %}</title>
+    <style>
+        :root {
+            --bg-main: #080D1A;
+            --bg-card: #111827;
+            --bg-input: #0B1120;
+            --border: #1F2937;
+            --text-main: #F8FAFC;
+            --text-muted: #94A3B8;
+            --primary: #3B82F6;
+            --primary-hover: #2563EB;
+            --accent: #06B6D4;
+            --success: #10B981;
+            --warning: #F59E0B;
+            --danger: #EF4444;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            background: radial-gradient(circle at top left, #111C38 0%, #080D1A 55%);
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        /* NAVBAR PROFESIONAL CON LOGO */
+        .navbar {
+            background-color: rgba(17, 24, 39, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+            color: #FFFFFF;
+            font-weight: 900;
+            font-size: 1.3rem;
+            letter-spacing: 0.6px;
+        }
+
+        .brand-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #3B82F6, #06B6D4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(59, 130, 246, 0.45);
+        }
+
+        .brand-badge {
+            background: rgba(59, 130, 246, 0.18);
+            border: 1px solid rgba(59, 130, 246, 0.45);
+            color: #7DD3FC;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .nav-link {
+            color: var(--text-muted);
+            text-decoration: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .nav-link:hover, .nav-link.active {
+            background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(6, 182, 212, 0.15));
+            color: #FFFFFF;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+        }
+
+        .user-panel {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .role-pill {
+            padding: 4px 11px;
+            border-radius: 20px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .role-admin { background-color: rgba(245, 158, 11, 0.18); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.4); }
+        .role-cajero { background-color: rgba(6, 182, 212, 0.18); color: #67E8F9; border: 1px solid rgba(6, 182, 212, 0.4); }
+
+        .btn-logout {
+            background-color: #1F2937;
+            border: 1px solid #374151;
+            color: #F8FAFC;
+            text-decoration: none;
+            padding: 7px 14px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background-color 0.2s;
+        }
+        .btn-logout:hover { background-color: var(--danger); border-color: var(--danger); }
+
+        .container {
+            max-width: 1220px;
+            margin: 28px auto;
+            padding: 0 20px;
+        }
+
+        /* ALERTAS */
+        .alert {
+            padding: 14px 18px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+            border-left: 4px solid var(--primary);
+            background-color: #1E293B;
+        }
+        .alert-success { border-left-color: var(--success); background-color: rgba(16, 185, 129, 0.14); color: #A7F3D0; }
+        .alert-error { border-left-color: var(--danger); background-color: rgba(239, 68, 68, 0.14); color: #FECACA; }
+        .alert-warning { border-left-color: var(--warning); background-color: rgba(245, 158, 11, 0.14); color: #FDE68A; }
+
+        /* TARJETAS Y FORMULARIOS */
+        .card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 14px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .card-header h2 {
+            margin: 0;
+            font-size: 1.2rem;
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: #7DD3FC;
+            font-size: 0.88rem;
+        }
+
+        input[type="text"], input[type="number"], input[type="password"], select, textarea {
+            width: 100%;
+            padding: 10px 12px;
+            background-color: var(--bg-input);
+            border: 1px solid #283548;
+            border-radius: 8px;
+            color: #FFFFFF;
+            font-size: 0.94rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            text-decoration: none;
+            transition: transform 0.12s, opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.93; transform: translateY(-1px); }
+        .btn-primary { background: linear-gradient(135deg, #3B82F6, #2563EB); color: #FFFFFF; }
+        .btn-success { background: linear-gradient(135deg, #10B981, #059669); color: #FFFFFF; }
+        .btn-warning { background: linear-gradient(135deg, #F59E0B, #D97706); color: #FFFFFF; }
+        .btn-danger { background: linear-gradient(135deg, #EF4444, #DC2626); color: #FFFFFF; }
+        .btn-secondary { background-color: #334155; color: #FFFFFF; }
+        .btn-sm { padding: 6px 12px; font-size: 0.82rem; }
+
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { background-color: #162033; color: #94A3B8; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.6px; }
+        tbody tr:hover { background-color: rgba(59, 130, 246, 0.04); }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar">
+        <a href="{% url 'lista_peliculas' %}" class="brand">
+            <div class="brand-icon">
+                <!-- Logo Claqueta / Cinta de Cine SVG -->
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="2" width="20" height="20" rx="2.5"></rect>
+                    <line x1="7" y1="2" x2="7" y2="22"></line>
+                    <line x1="17" y1="2" x2="17" y2="22"></line>
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                    <line x1="2" y1="7" x2="7" y2="7"></line>
+                    <line x1="2" y1="17" x2="7" y2="17"></line>
+                    <line x1="17" y1="17" x2="22" y2="17"></line>
+                    <line x1="17" y1="7" x2="22" y2="7"></line>
+                </svg>
+            </div>
+            CINERENT <span class="brand-badge">POS</span>
+        </a>
+
+        <div class="nav-links">
+            <a href="{% url 'lista_peliculas' %}" class="nav-link {% if request.resolver_match.url_name == 'lista_peliculas' %}active{% endif %}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>
+                Catálogo e Inventario
+            </a>
+            {% if perms.app_peliculas.view_pelicula %}
+            <a href="{% url 'panel_caja' %}" class="nav-link {% if request.resolver_match.url_name == 'panel_caja' %}active{% endif %}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"></rect><line x1="2" y1="10" x2="22" y2="10"></line></svg>
+                Caja y Devoluciones
+            </a>
+            {% endif %}
+            {% if request.user.is_staff %}
+            <a href="{% url 'administrar_usuarios' %}" class="nav-link {% if request.resolver_match.url_name == 'administrar_usuarios' %}active{% endif %}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+                Usuarios y Roles
+            </a>
+            <a href="{% url 'panel_respaldos' %}" class="nav-link {% if request.resolver_match.url_name == 'panel_respaldos' %}active{% endif %}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path></svg>
+                Respaldos BD
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="user-panel">
+            <span><strong>{{ request.user.username }}</strong></span>
+            {% if request.user.is_staff %}
+                <span class="role-pill role-admin">Administrador</span>
+            {% else %}
+                <span class="role-pill role-cajero">Cajero</span>
+            {% endif %}
+            <a href="{% url 'logout' %}" class="btn-logout">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                Salir
+            </a>
+        </div>
+    </nav>
+
+    <main class="container">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

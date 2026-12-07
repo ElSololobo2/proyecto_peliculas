@@ -1,0 +1,333 @@
+{% extends 'app_peliculas/base.html' %}
+
+{% block title %}Caja y Devoluciones - CineRent POS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .pos-grid {
+        display: grid;
+        grid-template-columns: 1.15fr 1.45fr;
+        gap: 24px;
+    }
+    @media (max-width: 950px) {
+        .pos-grid { grid-template-columns: 1fr; }
+    }
+    .form-group { margin-bottom: 14px; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .carrito-lista {
+        background-color: #0F172A;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        margin: 14px 0;
+        min-height: 90px;
+    }
+    .carrito-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px 6px;
+        border-bottom: 1px solid #1E293B;
+        font-size: 0.9rem;
+    }
+    .carrito-item:last-child { border-bottom: none; }
+    .total-box {
+        background-color: #0F172A;
+        border: 1px solid #3B82F6;
+        border-radius: 8px;
+        padding: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 16px 0;
+    }
+    .total-box span { color: var(--text-muted); font-size: 0.9rem; font-weight: 700; }
+    .total-box strong { font-size: 1.8rem; color: #38BDF8; }
+    .badge-activa { background-color: rgba(245, 158, 11, 0.2); color: #FCD34D; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
+    .badge-vencida { background-color: rgba(239, 68, 68, 0.25); color: #FCA5A5; padding: 4px 8px; border-radius: 6px; font-size: 0.8rem; font-weight: bold; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="pos-grid">
+    <!-- COLUMNA IZQUIERDA: PUNTO DE VENTA CON CARRITO EN VIVO -->
+    <div class="card">
+        <div class="card-header">
+            <h2>Ticket de Renta (Caja)</h2>
+            <a href="{% url 'pantalla_cliente' %}" target="_blank" class="btn btn-secondary btn-sm">Vista Cliente ↗</a>
+        </div>
+
+        <div class="form-group">
+            <label for="pelicula_id">1. Selecciona película:</label>
+            <select id="pelicula_id">
+                <option value="" data-precio="0" data-stock="0" data-titulo="" data-genero="">-- Elegir del catálogo disponible --</option>
+                {% for p in peliculas_disponibles %}
+                <option value="{{ p.id }}" data-precio="{{ p.precio_renta }}" data-stock="{{ p.cantidad }}" data-titulo="{{ p.titulo }}" data-genero="{{ p.genero }}">
+                    {{ p.titulo }} (${{ p.precio_renta }}/día — Stock: {{ p.cantidad }})
+                </option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="row-2">
+            <div class="form-group">
+                <label for="cantidad">Copias:</label>
+                <input type="number" id="cantidad" value="1" min="1">
+            </div>
+            <div class="form-group">
+                <label for="dias_renta">Días de renta:</label>
+                <input type="number" id="dias_renta" value="3" min="1" max="30">
+            </div>
+        </div>
+
+        <button type="button" class="btn btn-primary" style="width: 100%;" onclick="agregarAlTicket()">
+            + Agregar Película al Ticket
+        </button>
+
+        <!-- LISTA DE PELÍCULAS AGREGADAS -->
+        <div class="carrito-lista" id="contenedor-carrito">
+            <div style="text-align: center; color: var(--text-muted); padding: 18px 0; font-size: 0.88rem;">
+                Aún no hay películas en el ticket actual.
+            </div>
+        </div>
+
+        <form method="POST" action="{% url 'procesar_renta' %}" id="form-cobrar">
+            {% csrf_token %}
+            <input type="hidden" name="carrito_json" id="carrito_json">
+
+            <div class="row-2">
+                <div class="form-group">
+                    <label for="cliente_nombre">Nombre del Cliente:</label>
+                    <input type="text" id="cliente_nombre" name="cliente_nombre" placeholder="Ej. Sofía Ramírez" required oninput="sincronizarPantallaCliente()">
+                </div>
+                <div class="form-group">
+                    <label for="cliente_telefono">Teléfono (Opcional):</label>
+                    <input type="text" id="cliente_telefono" name="cliente_telefono" placeholder="341-000-0000">
+                </div>
+            </div>
+
+            <div class="total-box">
+                <div>
+                    <span>SUBTOTAL / TOTAL A COBRAR</span><br>
+                    <small style="color: #64748B;">Sincronizado con pantalla del cliente</small>
+                </div>
+                <strong id="total-display">$0</strong>
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button type="button" class="btn btn-secondary" onclick="limpiarTicket()">Limpiar</button>
+                <button type="submit" class="btn btn-success" style="flex: 1; font-size: 1rem;">
+                    Cobrar y Finalizar Renta
+                </button>
+            </div>
+        </form>
+    </div>
+
+    <!-- COLUMNA DERECHA: RENTAS ACTIVAS Y DEVOLUCIONES -->
+    <div>
+        <div class="card">
+            <div class="card-header">
+                <h2>Rentas Activas ({{ rentas_activas|length }})</h2>
+            </div>
+
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Película</th>
+                            <th>Cliente</th>
+                            <th>Entrega</th>
+                            <th>Total</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for r in rentas_activas %}
+                        <tr>
+                            <td>#{{ r.id }}</td>
+                            <td>
+                                <strong>{{ r.pelicula.titulo }}</strong><br>
+                                <small style="color: var(--text-muted);">{{ r.cantidad }} copia(s)</small>
+                            </td>
+                            <td>
+                                {{ r.cliente_nombre }}<br>
+                                <small style="color: var(--text-muted);">{{ r.cliente_telefono|default:"" }}</small>
+                            </td>
+                            <td>
+                                {% if r.fecha_devolucion_estimada < ahora %}
+                                    <span class="badge-vencida">Vencida ({{ r.fecha_devolucion_estimada|date:"d/m H:i" }})</span>
+                                {% else %}
+                                    <span class="badge-activa">{{ r.fecha_devolucion_estimada|date:"d/m/Y" }}</span>
+                                {% endif %}
+                            </td>
+                            <td><strong>${{ r.total_pagado }}</strong></td>
+                            <td>
+                                <form method="POST" action="{% url 'devolver_renta' r.id %}" onsubmit="return confirm('¿Confirmar devolución de {{ r.pelicula.titulo|escapejs }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-primary btn-sm">Recibir</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" style="text-align: center; color: var(--text-muted);">No hay rentas pendientes de devolución.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h2>Últimas Devoluciones</h2>
+            </div>
+            <div style="overflow-x: auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Ticket</th>
+                            <th>Película</th>
+                            <th>Cliente</th>
+                            <th>Cajero</th>
+                            <th>Devuelta el</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for h in historial_devueltas %}
+                        <tr>
+                            <td>#{{ h.id }}</td>
+                            <td>{{ h.pelicula.titulo }} ({{ h.cantidad }})</td>
+                            <td>{{ h.cliente_nombre }}</td>
+                            <td>{{ h.cajero.username|default:"-" }}</td>
+                            <td>{{ h.fecha_devolucion_real|date:"d/m/Y H:i" }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" style="text-align: center; color: var(--text-muted);">Aún no hay devoluciones registradas.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let carrito = [];
+
+    function agregarAlTicket() {
+        const select = document.getElementById('pelicula_id');
+        const opcion = select.options[select.selectedIndex];
+        const id = opcion.value;
+        if (!id) return;
+
+        const titulo = opcion.getAttribute('data-titulo');
+        const genero = opcion.getAttribute('data-genero');
+        const precio = parseInt(opcion.getAttribute('data-precio')) || 0;
+        const stock = parseInt(opcion.getAttribute('data-stock')) || 0;
+        const cantidad = parseInt(document.getElementById('cantidad').value) || 1;
+        const dias = parseInt(document.getElementById('dias_renta').value) || 1;
+
+        const existente = carrito.find(item => item.id === id && item.dias === dias);
+        const cantidadActualEnTicket = carrito
+            .filter(item => item.id === id)
+            .reduce((acc, item) => acc + item.cantidad, 0);
+
+        if (cantidadActualEnTicket + cantidad > stock) {
+            alert(`Stock insuficiente para "${titulo}". Máximo disponible: ${stock}.`);
+            return;
+        }
+
+        if (existente) {
+            existente.cantidad += cantidad;
+            existente.subtotal = existente.precio * existente.cantidad * existente.dias;
+        } else {
+            carrito.push({
+                id: id,
+                titulo: titulo,
+                genero: genero,
+                precio: precio,
+                cantidad: cantidad,
+                dias: dias,
+                subtotal: precio * cantidad * dias
+            });
+        }
+
+        renderizarCarrito();
+    }
+
+    function quitarItem(index) {
+        carrito.splice(index, 1);
+        renderizarCarrito();
+    }
+
+    function limpiarTicket() {
+        carrito = [];
+        document.getElementById('cliente_nombre').value = '';
+        document.getElementById('cliente_telefono').value = '';
+        renderizarCarrito();
+    }
+
+    function renderizarCarrito() {
+        const contenedor = document.getElementById('contenedor-carrito');
+        let total = 0;
+
+        if (carrito.length === 0) {
+            contenedor.innerHTML = `<div style="text-align: center; color: var(--text-muted); padding: 18px 0; font-size: 0.88rem;">Aún no hay películas en el ticket actual.</div>`;
+        } else {
+            contenedor.innerHTML = carrito.map((item, idx) => {
+                total += item.subtotal;
+                return `
+                    <div class="carrito-item">
+                        <div>
+                            <strong>${item.titulo}</strong><br>
+                            <small style="color: #94A3B8;">${item.cantidad} copia(s) × ${item.dias} día(s) ($${item.precio}/día)</small>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                            <strong style="color: #34D399;">$${item.subtotal}</strong>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="quitarItem(${idx})">×</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('total-display').textContent = '$' + total;
+        document.getElementById('carrito_json').value = JSON.stringify(carrito);
+        sincronizarPantallaCliente(total);
+    }
+
+    async function sincronizarPantallaCliente(totalCalculado = null) {
+        const total = totalCalculado !== null
+            ? totalCalculado
+            : carrito.reduce((acc, item) => acc + item.subtotal, 0);
+
+        const clienteNombre = document.getElementById('cliente_nombre').value.trim();
+        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+
+        try {
+            await fetch("{% url 'actualizar_pantalla_cliente' %}", {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({
+                    activo: carrito.length > 0 || clienteNombre.length > 0,
+                    items: carrito,
+                    cliente_nombre: clienteNombre,
+                    subtotal: total,
+                    total: total
+                })
+            });
+        } catch (err) {
+            console.error('No se pudo actualizar la pantalla del cliente:', err);
+        }
+    }
+</script>
+{% endblock %}

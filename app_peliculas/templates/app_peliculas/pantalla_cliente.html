@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cotizador de Rentas - CineRent</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            background: radial-gradient(circle at top right, #172554 0%, #070B14 68%);
+            color: #F8FAFC;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* CABECERA EXCLUSIVA DE CLIENTE */
+        .topbar {
+            background-color: rgba(15, 23, 42, 0.92);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid #1E293B;
+            padding: 16px 32px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .brand {
+            font-size: 1.45rem;
+            font-weight: 900;
+            letter-spacing: 0.8px;
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        .brand-logo {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #3B82F6, #06B6D4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(6, 182, 212, 0.45);
+        }
+        .brand span {
+            background: rgba(6, 182, 212, 0.16);
+            border: 1px solid rgba(6, 182, 212, 0.4);
+            color: #67E8F9;
+            font-size: 0.72rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            text-transform: uppercase;
+        }
+        .btn-salir-discreto {
+            color: #94A3B8;
+            text-decoration: none;
+            font-size: 0.85rem;
+            padding: 6px 12px;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            transition: all 0.2s;
+        }
+        .btn-salir-discreto:hover {
+            background-color: #1E293B;
+            color: #FFFFFF;
+        }
+
+        /* CONTENEDOR PRINCIPAL */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1.25fr 1fr;
+            gap: 28px;
+            max-width: 1380px;
+            width: 100%;
+            margin: 28px auto;
+            padding: 0 28px;
+            flex: 1;
+        }
+        @media (max-width: 980px) {
+            .main-layout { grid-template-columns: 1fr; }
+        }
+
+        /* PANEL IZQUIERDO: CARTELERA INTERACTIVA PARA COTIZAR */
+        .catalog-panel {
+            background-color: #111827;
+            border: 1px solid #1F2937;
+            border-radius: 18px;
+            padding: 26px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
+        }
+        .catalog-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            border-bottom: 1px solid #1F2937;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            flex-wrap: wrap;
+        }
+        .catalog-header h2 {
+            margin: 0;
+            font-size: 1.35rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .search-cliente {
+            background-color: #0B1120;
+            border: 1px solid #334155;
+            color: #FFFFFF;
+            padding: 9px 14px;
+            border-radius: 8px;
+            width: 240px;
+        }
+        .search-cliente:focus {
+            outline: none;
+            border-color: #38BDF8;
+        }
+        .catalog-list {
+            overflow-y: auto;
+            max-height: 590px;
+            display: grid;
+            gap: 14px;
+            padding-right: 4px;
+        }
+        .catalog-item {
+            background: linear-gradient(135deg, #1A2333, #141C2B);
+            border: 1px solid #26334D;
+            border-radius: 12px;
+            padding: 16px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            transition: border-color 0.2s;
+        }
+        .catalog-item:hover {
+            border-color: #3B82F6;
+        }
+        .badge-genre {
+            background-color: rgba(59, 130, 246, 0.2);
+            color: #93C5FD;
+            padding: 2px 8px;
+            border-radius: 5px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+        .status-disp { color: #34D399; font-size: 0.82rem; font-weight: 700; }
+        .status-agot { color: #F87171; font-size: 0.82rem; font-weight: 700; }
+
+        .btn-agregar-cot {
+            background: linear-gradient(135deg, #3B82F6, #2563EB);
+            color: #FFFFFF;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            margin-top: 8px;
+            transition: transform 0.12s, opacity 0.2s;
+        }
+        .btn-agregar-cot:hover {
+            opacity: 0.92;
+            transform: translateY(-1px);
+        }
+
+        /* PANEL DERECHO: TU COTIZACIÓN ESTIMADA */
+        .quote-panel {
+            background-color: #111827;
+            border: 1px solid #1F2937;
+            border-radius: 18px;
+            padding: 26px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.5);
+        }
+        .quote-header {
+            border-bottom: 1px solid #1F2937;
+            padding-bottom: 16px;
+            margin-bottom: 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .quote-header h1 {
+            margin: 0;
+            font-size: 1.35rem;
+            color: #FFFFFF;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn-limpiar {
+            background-color: #1E293B;
+            border: 1px solid #334155;
+            color: #CBD5E1;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .btn-limpiar:hover {
+            background-color: #334155;
+            color: #FFFFFF;
+        }
+
+        .items-container {
+            flex: 1;
+            overflow-y: auto;
+            max-height: 390px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 45px 20px;
+            color: #94A3B8;
+        }
+        .empty-icon {
+            width: 58px;
+            height: 58px;
+            margin: 0 auto 14px auto;
+            border-radius: 14px;
+            background: rgba(59, 130, 246, 0.12);
+            border: 1px solid rgba(59, 130, 246, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #38BDF8;
+        }
+
+        .quote-row {
+            background-color: #1A2333;
+            border: 1px solid #2D3B55;
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-bottom: 12px;
+        }
+        .quote-row-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 10px;
+        }
+        .quote-row-top h3 {
+            margin: 0;
+            font-size: 1.05rem;
+            color: #FFFFFF;
+        }
+        .quote-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding-top: 8px;
+            border-top: 1px solid #26334D;
+            font-size: 0.85rem;
+            color: #CBD5E1;
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .control-group input {
+            width: 56px;
+            background-color: #0B1120;
+            border: 1px solid #334155;
+            color: #FFFFFF;
+            padding: 5px 6px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .btn-quitar {
+            background: rgba(239, 68, 68, 0.18);
+            border: 1px solid rgba(239, 68, 68, 0.4);
+            color: #FCA5A5;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
+        }
+        .btn-quitar:hover {
+            background-color: #EF4444;
+            color: #FFFFFF;
+        }
+
+        /* DESGLOSE DE COTIZACIÓN Y AVISO DE CAJA */
+        .totals-panel {
+            background-color: #0B1120;
+            border: 1px solid #2563EB;
+            border-radius: 14px;
+            padding: 18px 22px;
+            margin-top: 16px;
+        }
+        .total-line {
+            display: flex;
+            justify-content: space-between;
+            color: #94A3B8;
+            font-size: 0.95rem;
+            margin-bottom: 6px;
+        }
+        .total-final {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px dashed #334155;
+            padding-top: 10px;
+            margin-top: 8px;
+        }
+        .total-final span {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #FFFFFF;
+        }
+        .total-final strong {
+            font-size: 2.2rem;
+            color: #38BDF8;
+        }
+        .aviso-cajero {
+            margin-top: 12px;
+            background-color: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: #FDE68A;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 0.84rem;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand">
+            <div class="brand-logo">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="2" width="20" height="20" rx="2.5"></rect>
+                    <line x1="7" y1="2" x2="7" y2="22"></line>
+                    <line x1="17" y1="2" x2="17" y2="22"></line>
+                    <line x1="2" y1="12" x2="22" y2="12"></line>
+                </svg>
+            </div>
+            CINERENT <span>Cotizador de Clientes</span>
+        </div>
+        <a href="{% url 'logout' %}" class="btn-salir-discreto">Cerrar sesión</a>
+    </header>
+
+    <main class="main-layout">
+        <!-- IZQUIERDA: CARTELERA DISPONIBLE PARA ELEGIR -->
+        <section class="catalog-panel">
+            <div class="catalog-header">
+                <h2>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2"><rect x="2" y="2" width="20" height="20" rx="2.18" ry="2.18"></rect><line x1="7" y1="2" x2="7" y2="22"></line><line x1="17" y1="2" x2="17" y2="22"></line><line x1="2" y1="12" x2="22" y2="12"></line></svg>
+                    Explora la Cartelera
+                </h2>
+                <input type="text" class="search-cliente" id="buscar-cartelera" placeholder="Buscar película o género..." onkeyup="filtrarCartelera()">
+            </div>
+
+            <div class="catalog-list" id="lista-cartelera">
+                {% for p in peliculas %}
+                <div class="catalog-item">
+                    <div>
+                        <strong style="font-size: 1.08rem;">{{ p.titulo }}</strong>
+                        <div style="margin-top: 4px;">
+                            <span class="badge-genre">{{ p.genero }}</span>
+                            {% if p.cantidad > 0 %}
+                                <span class="status-disp" style="margin-left: 8px;">● Disponible ({{ p.cantidad }})</span>
+                            {% else %}
+                                <span class="status-agot" style="margin-left: 8px;">● Agotado</span>
+                            {% endif %}
+                        </div>
+                        {% if p.comentarios %}
+                            <small style="color: #94A3B8; display: block; margin-top: 5px;">{{ p.comentarios }}</small>
+                        {% endif %}
+                    </div>
+
+                    <div style="text-align: right; flex-shrink: 0;">
+                        <div>
+                            <strong style="font-size: 1.3rem; color: #38BDF8;">${{ p.precio_renta }}</strong>
+                            <small style="color: #94A3B8; display: block;">por día</small>
+                        </div>
+                        {% if p.cantidad > 0 %}
+                            <button type="button" class="btn-agregar-cot"
+                                onclick="agregarACotizacion('{{ p.id }}', '{{ p.titulo|escapejs }}', '{{ p.genero|escapejs }}', {{ p.precio_renta }}, {{ p.cantidad }})">
+                                + Cotizar
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <p style="color: #94A3B8; text-align: center;">No hay películas registradas en cartelera.</p>
+                {% endfor %}
+            </div>
+        </section>
+
+        <!-- DERECHA: SIMULADOR DE COTIZACIÓN (SIN COBRO DIRECTO) -->
+        <section class="quote-panel">
+            <div>
+                <div class="quote-header">
+                    <h1>
+                        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+                        Tu Cotización Estimada
+                    </h1>
+                    <button type="button" class="btn-limpiar" onclick="limpiarCotizacion()">Limpiar todo</button>
+                </div>
+
+                <div class="items-container" id="lista-cotizacion">
+                    <div class="empty-state">
+                        <div class="empty-icon">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                        </div>
+                        <h3 style="color: #F1F5F9; margin: 0 0 6px 0;">Arma tu paquete de películas</h3>
+                        <p style="margin: 0; font-size: 0.92rem;">Presiona <strong>"+ Cotizar"</strong> en las películas disponibles de la izquierda y ajusta los días de renta para calcular cuánto pagarías.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="totals-panel">
+                <div class="total-line">
+                    <span>Títulos seleccionados:</span>
+                    <strong id="cot-titulos" style="color: #E2E8F0;">0</strong>
+                </div>
+                <div class="total-line">
+                    <span>Total de copias:</span>
+                    <strong id="cot-copias" style="color: #E2E8F0;">0</strong>
+                </div>
+                <div class="total-final">
+                    <span>TOTAL ESTIMADO</span>
+                    <strong id="cot-total">$0</strong>
+                </div>
+
+                <div class="aviso-cajero">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                    <span>Esta es solo una simulación informativa. Pasa con un <strong>Cajero</strong> para confirmar tu renta y realizar el pago.</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let cotizacion = [];
+
+        function filtrarCartelera() {
+            const q = document.getElementById('buscar-cartelera').value.toLowerCase();
+            document.querySelectorAll('#lista-cartelera .catalog-item').forEach(card => {
+                card.style.display = card.textContent.toLowerCase().includes(q) ? 'flex' : 'none';
+            });
+        }
+
+        function agregarACotizacion(id, titulo, genero, precio, stockMax) {
+            const existente = cotizacion.find(item => item.id === id);
+            if (existente) {
+                if (existente.cantidad < stockMax) {
+                    existente.cantidad += 1;
+                } else {
+                    alert(`Solo hay ${stockMax} copia(s) disponible(s) de "${titulo}".`);
+                    return;
+                }
+            } else {
+                cotizacion.push({
+                    id: id,
+                    titulo: titulo,
+                    genero: genero,
+                    precio: precio,
+                    stockMax: stockMax,
+                    cantidad: 1,
+                    dias: 3
+                });
+            }
+            renderizarCotizacion();
+        }
+
+        function actualizarItem(index, campo, valor) {
+            let num = parseInt(valor) || 1;
+            if (num < 1) num = 1;
+
+            if (campo === 'cantidad') {
+                if (num > cotizacion[index].stockMax) {
+                    num = cotizacion[index].stockMax;
+                }
+                cotizacion[index].cantidad = num;
+            } else if (campo === 'dias') {
+                if (num > 30) num = 30;
+                cotizacion[index].dias = num;
+            }
+            renderizarCotizacion();
+        }
+
+        function quitarDeCotizacion(index) {
+            cotizacion.splice(index, 1);
+            renderizarCotizacion();
+        }
+
+        function limpiarCotizacion() {
+            cotizacion = [];
+            renderizarCotizacion();
+        }
+
+        function renderizarCotizacion() {
+            const contenedor = document.getElementById('lista-cotizacion');
+            const titulosEl = document.getElementById('cot-titulos');
+            const copiasEl = document.getElementById('cot-copias');
+            const totalEl = document.getElementById('cot-total');
+
+            if (cotizacion.length === 0) {
+                contenedor.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-icon">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
+                        </div>
+                        <h3 style="color: #F1F5F9; margin: 0 0 6px 0;">Arma tu paquete de películas</h3>
+                        <p style="margin: 0; font-size: 0.92rem;">Presiona <strong>"+ Cotizar"</strong> en las películas disponibles de la izquierda y ajusta los días de renta para calcular cuánto pagarías.</p>
+                    </div>
+                `;
+                titulosEl.textContent = '0';
+                copiasEl.textContent = '0';
+                totalEl.textContent = '$0';
+                return;
+            }
+
+            let totalCopias = 0;
+            let totalGeneral = 0;
+
+            contenedor.innerHTML = cotizacion.map((item, idx) => {
+                const subtotal = item.precio * item.cantidad * item.dias;
+                totalCopias += item.cantidad;
+                totalGeneral += subtotal;
+
+                return `
+                    <div class="quote-row">
+                        <div class="quote-row-top">
+                            <div>
+                                <h3>${item.titulo}</h3>
+                                <small style="color: #94A3B8;">${item.genero} • $${item.precio}/día</small>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                                <strong style="color: #34D399; font-size: 1.15rem;">$${subtotal}</strong>
+                                <button type="button" class="btn-quitar" onclick="quitarDeCotizacion(${idx})">Quitar</button>
+                            </div>
+                        </div>
+                        <div class="quote-controls">
+                            <div class="control-group">
+                                <span>Copias (máx ${item.stockMax}):</span>
+                                <input type="number" min="1" max="${item.stockMax}" value="${item.cantidad}"
+                                    onchange="actualizarItem(${idx}, 'cantidad', this.value)">
+                            </div>
+                            <div class="control-group">
+                                <span>Días de renta:</span>
+                                <input type="number" min="1" max="30" value="${item.dias}"
+                                    onchange="actualizarItem(${idx}, 'dias', this.value)">
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            titulosEl.textContent = cotizacion.length;
+            copiasEl.textContent = totalCopias;
+            totalEl.textContent = '$' + totalGeneral;
+        }
+    </script>
+</body>
+</html>

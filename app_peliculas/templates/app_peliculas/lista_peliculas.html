@@ -1,582 +1,288 @@
-<!DOCTYPE html>
-<html lang="es">
+{% extends 'app_peliculas/base.html' %}
 
-<head>
-    <meta charset="UTF-8">
-    <title>Sistema de Renta de Peliculas</title>
-    <style>
-        /* ==========================================================================
-            1. Estilos Globales (Fondo Relajante)
-            ========================================================================== */
-        body {
-            background-color: #0F172A;
-            /* Azul oscuro medianoche */
-            color: #E2E8F0;
-            /* Texto gris claro/platino */
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            line-height: 1.5;
-            margin: 0;
-            padding: 20px;
-        }
+{% block title %}Catálogo e Inventario - CineRent POS{% endblock %}
 
-        .container {
-            max-width: 1000px;
-            margin: 0 auto;
-        }
+{% block extra_css %}
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .stat-card {
+        background-color: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 18px 20px;
+    }
+    .stat-card span { color: var(--text-muted); font-size: 0.85rem; font-weight: 600; text-transform: uppercase; }
+    .stat-card strong { display: block; font-size: 1.8rem; margin-top: 6px; color: #FFFFFF; }
 
-        h1 {
-            color: #FFFFFF;
-            border-bottom: 2px solid #1E293B;
-            padding-bottom: 15px;
-            text-align: center;
-        }
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 16px;
+        margin-bottom: 16px;
+    }
 
-        h2 {
-            color: #94A3B8;
-            font-size: 1.4rem;
-        }
+    .toolbar {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 18px;
+    }
+    .toolbar input { flex: 2; min-width: 220px; }
+    .toolbar select { flex: 1; min-width: 170px; }
 
-        hr {
-            border: 0;
-            height: 1px;
-            background: #1E293B;
-            margin: 40px 0;
-        }
+    .badge-genero { background-color: rgba(59, 130, 246, 0.2); color: #93C5FD; padding: 3px 9px; border-radius: 5px; font-size: 0.82rem; font-weight: 600; }
+    .badge-estado { padding: 4px 10px; border-radius: 12px; font-weight: 700; font-size: 0.78rem; display: inline-block; }
+    .estado-disponible { background-color: rgba(16, 185, 129, 0.2); color: #6EE7B7; }
+    .estado-pocas-unidades { background-color: rgba(245, 158, 11, 0.2); color: #FCD34D; }
+    .estado-agotado { background-color: rgba(239, 68, 68, 0.2); color: #FCA5A5; }
 
-        /* ==========================================================================
-            2. Formulario de Registro y Edición Estilizado
-            ========================================================================== */
-        .form-section {
-            background-color: #1E293B;
-            padding: 25px;
-            border-radius: 8px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
-            margin-bottom: 20px;
-        }
+    .acciones-celda { display: flex; gap: 6px; flex-wrap: wrap; }
+</style>
+{% endblock %}
 
-        form p {
-            margin-bottom: 18px;
-        }
+{% block content %}
+<!-- DASHBOARD DE MÉTRICAS -->
+<div class="stats-grid">
+    <div class="stat-card">
+        <span>Títulos en Catálogo</span>
+        <strong>{{ total_titulos }}</strong>
+    </div>
+    <div class="stat-card">
+        <span>Copias en Estante</span>
+        <strong style="color: #38BDF8;">{{ copias_disponibles }}</strong>
+    </div>
+    <div class="stat-card">
+        <span>Rentas Activas</span>
+        <strong style="color: #FBBF24;">{{ rentas_activas }}</strong>
+    </div>
+    {% if request.user.is_staff %}
+    <div class="stat-card">
+        <span>Ingresos Acumulados</span>
+        <strong style="color: #34D399;">${{ ingresos_totales }}</strong>
+    </div>
+    {% endif %}
+</div>
 
-        label {
-            display: block;
-            font-weight: 600;
-            margin-bottom: 6px;
-            color: #38BDF8;
-            /* Azul cielo */
-        }
-
-        input[type="text"],
-        input[type="number"],
-        select,
-        textarea {
-            width: 100%;
-            padding: 10px;
-            background-color: #0F172A;
-            border: 1px solid #334155;
-            border-radius: 6px;
-            color: #FFFFFF;
-            font-size: 1rem;
-            box-sizing: border-box;
-            transition: border-color 0.2s;
-        }
-
-        input[type="text"]:focus,
-        input[type="number"]:focus,
-        select:focus,
-        textarea:focus {
-            outline: none;
-            border-color: #2563EB;
-        }
-
-        button[type="submit"],
-        .btn-accion {
-            background-color: #2563EB;
-            color: white;
-            border: none;
-            padding: 12px 20px;
-            font-size: 1rem;
-            font-weight: bold;
-            border-radius: 6px;
-            cursor: pointer;
-            width: 100%;
-            transition: background-color 0.2s;
-        }
-
-        button[type="submit"]:hover,
-        .btn-accion:hover {
-            background-color: #1D4ED8;
-        }
-
-        .btn-editar {
-            background-color: #0284C7;
-            padding: 6px 12px;
-            font-size: 0.85rem;
-            width: auto;
-            display: inline-block;
-        }
-
-        .btn-editar:hover {
-            background-color: #0369A1;
-        }
-
-        .btn-cancelar {
-            background-color: #64748B;
-            margin-top: 10px;
-        }
-
-        .btn-cancelar:hover {
-            background-color: #475569;
-        }
-
-        /* Botón para eliminar una película */
-        .table-section .btn-eliminar {
-            background-color: #DC2626;
-            color: white;
-            padding: 6px 12px;
-            font-size: 0.85rem;
-            font-weight: bold;
-            width: auto;
-            display: inline-block;
-        }
-
-        /* Cambio de color al pasar el cursor */
-        .table-section .btn-eliminar:hover {
-            background-color: #991B1B;
-        }
-
-        /* Organización de los botones de acciones */
-        .acciones-pelicula {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        /* Evita que el formulario de eliminación ocupe espacio adicional */
-        .acciones-pelicula form {
-            margin: 0;
-        }
-
-        /* ==========================================================================
-            3. Tabla de Catálogo Moderna y Badges
-            ========================================================================== */
-        .table-responsive {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            background-color: #1E293B;
-            border-radius: 8px;
-            overflow: hidden;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
-        }
-
-        th,
-        td {
-            padding: 12px 15px;
-            text-align: left;
-        }
-
-        th {
-            background-color: #334155;
-            color: #FFFFFF;
-            font-weight: 600;
-            text-transform: uppercase;
-            font-size: 0.85rem;
-            letter-spacing: 0.5px;
-        }
-
-        tr {
-            border-bottom: 1px solid #334155;
-        }
-
-        tbody tr:nth-child(even) {
-            background-color: #1E293B;
-        }
-
-        tbody tr:nth-child(odd) {
-            background-color: #162235;
-        }
-
-        .titulo-pelicula {
-            font-weight: bold;
-            color: #FFFFFF;
-        }
-
-        .badge-genero {
-            background-color: #0284C7;
-            color: white;
-            padding: 3px 8px;
-            border-radius: 4px;
-            font-size: 0.85rem;
-        }
-
-        .badge-estado {
-            padding: 4px 8px;
-            border-radius: 12px;
-            font-weight: bold;
-            font-size: 0.8rem;
-            display: inline-block;
-        }
-
-        .estado-disponible {
-            background-color: #166534;
-            color: #DCFCE7;
-        }
-
-        .estado-pocas-unidades {
-            background-color: #854D0E;
-            color: #FEF9C3;
-        }
-
-        .estado-agotado {
-            background-color: #991B1B;
-            color: #FEE2E2;
-        }
-
-        .no-data {
-            text-align: center;
-            color: #64748B;
-            font-style: italic;
-        }
-
-        .header-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background-color: #1E293B;
-            padding: 12px 20px;
-            border-radius: 8px;
-            margin-bottom: 20px;
-        }
-
-        .header-actions {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        .btn-usuarios {
-            background-color: #0284C7;
-            color: white;
-            text-decoration: none;
-            padding: 8px 14px;
-            border-radius: 6px;
-            font-size: 0.9rem;
-            font-weight: bold;
-        }
-
-        .btn-usuarios:hover {
-            background-color: #0369A1;
-        }
-
-        .btn-salir {
-            background-color: #475569;
-            color: white;
-            text-decoration: none;
-            padding: 8px 14px;
-            border-radius: 6px;
-            font-size: 0.9rem;
-            font-weight: bold;
-        }
-
-        .btn-salir:hover {
-            background-color: #334155;
-        }
-
-        .alerta-sistema {
-            background-color: #1E3A8A;
-            color: #DBEAFE;
-            padding: 12px;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            text-align: center;
-        }
-    </style>
-</head>
-
-<body>
-    <main class="container">
-        <div class="header-bar">
-            <span>Usuario activo: <strong>{{ request.user.username }}</strong></span>
-            <div class="header-actions">
-                {% if request.user.is_staff %}
-                    <a href="{% url 'administrar_usuarios' %}" class="btn-usuarios">Administrar Usuarios</a>
-                {% endif %}
-                <a href="{% url 'logout' %}" class="btn-salir">Cerrar Sesión</a>
-            </div>
-        </div>
-
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alerta-sistema">{{ message }}</div>
-            {% endfor %}
-        {% endif %}
-
-        <h1>Sistema de peliculas</h1>
-
-        {% if perms.app_peliculas.add_pelicula %}
-        <!-- SECCIÓN DE REGISTRO -->
-        <section class="form-section" id="seccion-registro">
-            <h2>Registrar Nueva Película</h2>
-            <form method="POST" action="">
-                {% csrf_token %}
-                <p>
+<!-- FORMULARIO DE REGISTRO (SOLO USUARIOS CON PERMISO INSERT) -->
+{% if perms.app_peliculas.add_pelicula %}
+<div class="card" id="seccion-registro">
+    <div class="card-header">
+        <h2>Registrar Nueva Película</h2>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleFormulario('body-registro')">Mostrar / Ocultar</button>
+    </div>
+    <div id="body-registro">
+        <form method="POST">
+            {% csrf_token %}
+            <div class="form-grid">
+                <div>
                     <label for="titulo">Título:</label>
                     <input type="text" id="titulo" name="titulo" required>
-                </p>
-                <p>
+                </div>
+                <div>
                     <label for="genero">Género:</label>
-                    <input type="text" id="genero" name="genero" required>
-                </p>
-                <p>
-                    <label for="proveedor">Proveedor (ID/Número):</label>
-                    <input type="number" id="proveedor" name="proveedor" min="0" required>
-                </p>
-                <p>
-                    <label for="cantidad">Cantidad:</label>
-                    <input type="number" id="cantidad" name="cantidad" min="0" required>
-                </p>
-                <p>
-                    <label for="estado">Estado:</label>
-                    <select id="estado" name="estado" required>
-                        <option value="Disponible">Disponible</option>
-                        <option value="Pocas unidades">Pocas unidades</option>
-                        <option value="Agotado">Agotado</option>
-                    </select>
-                </p>
-                <p>
-                    <label for="precio_renta">Precio de Renta ($):</label>
-                    <input type="number" id="precio_renta" name="precio_renta" min="0" required>
-                </p>
-                <p>
-                    <label for="comentarios">Comentarios / Reseña:</label>
-                    <textarea id="comentarios" name="comentarios" rows="4"></textarea>
-                </p>
-                <button type="submit">Guardar Película</button>
-            </form>
-        </section>
-        {% endif %}
-        {% if perms.app_peliculas.change_pelicula %}
-        <!-- SECCIÓN DE EDICIÓN (Oculta por defecto) -->
-        <section class="form-section" id="seccion-edicion" style="display: none; border: 2px solid #0284C7;">
-            <h2>Editar Película (ID: <span id="edit-id-label"></span>)</h2>
-            <form method="POST" id="form-editar" action="">
-                {% csrf_token %}
-                <input type="hidden" id="edit_id" name="pelicula_id">
-                <p>
-                    <label for="edit_titulo">Título:</label>
-                    <input type="text" id="edit_titulo" name="titulo" required>
-                </p>
-                <p>
-                    <label for="edit_genero">Género:</label>
-                    <input type="text" id="edit_genero" name="genero" required>
-                </p>
-                <p>
-                    <label for="edit_proveedor">Proveedor (ID/Número):</label>
-                    <input type="number" id="edit_proveedor" name="proveedor" min="0" required>
-                </p>
-                <p>
-                    <label for="edit_cantidad">Cantidad:</label>
-                    <input type="number" id="edit_cantidad" name="cantidad" min="0" required>
-                </p>
-                <p>
-                    <label for="edit_estado">Estado:</label>
-                    <select id="edit_estado" name="estado" required>
-                        <option value="Disponible">Disponible</option>
-                        <option value="Pocas unidades">Pocas unidades</option>
-                        <option value="Agotado">Agotado</option>
-                    </select>
-                </p>
-                <p>
-                    <label for="edit_precio_renta">Precio de Renta ($):</label>
-                    <input type="number" id="edit_precio_renta" name="precio_renta" min="0" required>
-                </p>
-                <p>
-                    <label for="edit_comentarios">Comentarios / Reseña:</label>
-                    <textarea id="edit_comentarios" name="comentarios" rows="4"></textarea>
-                </p>
-                <button type="submit" class="btn-accion">Actualizar Película</button>
-                <button type="button" class="btn-accion btn-cancelar" onclick="cancelarEdicion()">Cancelar</button>
-            </form>
-        </section>
-        {% endif %}
-        <hr>
-
-        <!-- CONSULTA INDIVIDUAL -->
-        <section class="form-section">
-            <h2>Consultar películas individualmente</h2>
-            <form id="form-consulta">
-                <p>
-                    <label for="id">ID de la película:</label>
-                    <input type="number" id="id" name="id" min="1" required>
-                </p>
-                <button type="submit">Consultar</button>
-            </form>
-
-            <div id="resultado-consulta"
-                style="display: none; margin-top: 20px; padding: 15px; border: 1px solid #334155; border-radius: 8px; background-color: #0F172A;">
-                <h3>Resultado de la consulta</h3>
-                <p id="resultado-texto"></p>
+                    <input type="text" id="genero" name="genero" placeholder="Acción, Ciencia Ficción..." required>
+                </div>
+                <div>
+                    <label for="proveedor">ID Proveedor:</label>
+                    <input type="number" id="proveedor" name="proveedor" min="0" value="1" required>
+                </div>
+                <div>
+                    <label for="cantidad">Stock (Copias):</label>
+                    <input type="number" id="cantidad" name="cantidad" min="0" value="5" required>
+                </div>
+                <div>
+                    <label for="precio_renta">Precio Renta / Día ($):</label>
+                    <input type="number" id="precio_renta" name="precio_renta" min="0" value="35" required>
+                </div>
             </div>
-        </section>
+            <div style="margin-bottom: 16px;">
+                <label for="comentarios">Sinopsis / Notas de inventario:</label>
+                <textarea id="comentarios" name="comentarios" rows="2"></textarea>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar en Catálogo</button>
+        </form>
+    </div>
+</div>
+{% endif %}
 
-        <hr>
+<!-- FORMULARIO DE EDICIÓN (OCULTO POR DEFECTO) -->
+{% if perms.app_peliculas.change_pelicula %}
+<div class="card" id="seccion-edicion" style="display: none; border-color: var(--accent);">
+    <div class="card-header">
+        <h2>Editando Película (ID #<span id="edit-id-label"></span>)</h2>
+    </div>
+    <form method="POST">
+        {% csrf_token %}
+        <input type="hidden" id="edit_id" name="pelicula_id">
+        <div class="form-grid">
+            <div>
+                <label for="edit_titulo">Título:</label>
+                <input type="text" id="edit_titulo" name="titulo" required>
+            </div>
+            <div>
+                <label for="edit_genero">Género:</label>
+                <input type="text" id="edit_genero" name="genero" required>
+            </div>
+            <div>
+                <label for="edit_proveedor">ID Proveedor:</label>
+                <input type="number" id="edit_proveedor" name="proveedor" min="0" required>
+            </div>
+            <div>
+                <label for="edit_cantidad">Stock (Copias):</label>
+                <input type="number" id="edit_cantidad" name="cantidad" min="0" required>
+            </div>
+            <div>
+                <label for="edit_precio_renta">Precio Renta / Día ($):</label>
+                <input type="number" id="edit_precio_renta" name="precio_renta" min="0" required>
+            </div>
+        </div>
+        <div style="margin-bottom: 16px;">
+            <label for="edit_comentarios">Sinopsis / Notas:</label>
+            <textarea id="edit_comentarios" name="comentarios" rows="2"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary">Guardar Cambios</button>
+        <button type="button" class="btn btn-secondary" onclick="cancelarEdicion()">Cancelar</button>
+    </form>
+</div>
+{% endif %}
 
-        <!-- TABLA DE CATÁLOGO -->
-        <section class="table-section">
-            <h2>Catálogo de Películas Registradas</h2>
+<!-- CATÁLOGO CON BUSCADOR Y FILTROS EN TIEMPO REAL -->
+<div class="card">
+    <div class="card-header">
+        <h2>Catálogo de Películas</h2>
+        <a href="{% url 'panel_caja' %}" class="btn btn-success btn-sm">+ Ir a Caja / Rentar</a>
+    </div>
 
-            {% if puede_ver %}
-            <div class="table-responsive">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Título</th>
-                            <th>Género</th>
-                            <th>Proveedor</th>
-                            <th>Cantidad</th>
-                            <th>Estado</th>
-                            <th>Precio Renta</th>
-                            <th>Comentarios</th>
-                            {% if perms.app_peliculas.change_pelicula or perms.app_peliculas.delete_pelicula %}
-                            <th>Acciones</th>
-                            {% endif %}
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for pelicula in peliculas %}
-                        <tr>
-                            <td>{{ pelicula.id }}</td>
-                            <td class="titulo-pelicula">{{ pelicula.titulo }}</td>
-                            <td><span class="badge-genero">{{ pelicula.genero }}</span></td>
-                            <td>{{ pelicula.proveedor }}</td>
-                            <td>{{ pelicula.cantidad }}</td>
-                            <td>
-                                <span class="badge-estado estado-{{ pelicula.estado|slugify }}">
-                                    {{ pelicula.estado }}
-                                </span>
-                            </td>
-                            <td>${{ pelicula.precio_renta }}</td>
-                            <td>{{ pelicula.comentarios|default:"-" }}</td>
+    {% if puede_ver %}
+    <div class="toolbar">
+        <input type="text" id="buscador" placeholder="Buscar por título, género o ID..." onkeyup="filtrarTabla()">
+        <select id="filtro-estado" onchange="filtrarTabla()">
+            <option value="">Todos los estados</option>
+            <option value="Disponible">Disponible</option>
+            <option value="Pocas unidades">Pocas unidades</option>
+            <option value="Agotado">Agotado</option>
+        </select>
+    </div>
 
-                            <!-- Columna de acciones (solo se muestra si puede editar o eliminar) -->
-                            {% if perms.app_peliculas.change_pelicula or perms.app_peliculas.delete_pelicula %}
-                            <td>
-                                <div class="acciones-pelicula">
-
-                                    {% if perms.app_peliculas.change_pelicula %}
-                                    <!-- Botón para editar los datos de la película -->
-                                    <button type="button" class="btn-accion btn-editar" onclick='cargarEdicion(
-                                        "{{ pelicula.id }}",
-                                        "{{ pelicula.titulo|escapejs }}",
-                                        "{{ pelicula.genero|escapejs }}",
-                                        "{{ pelicula.proveedor }}",
-                                        "{{ pelicula.cantidad }}",
-                                        "{{ pelicula.estado|escapejs }}",
-                                        "{{ pelicula.precio_renta }}",
-                                        "{{ pelicula.comentarios|escapejs }}"
-                                    )'>
-                                        Editar
-                                    </button>
-                                    {% endif %}
-
-                                    {% if perms.app_peliculas.delete_pelicula %}
-                                    <!-- Formulario para eliminar la película seleccionada -->
-                                    <form method="POST" action="{% url 'eliminar_pelicula' pelicula.id %}"
-                                        onsubmit="return confirm('¿Estás seguro de que deseas eliminar esta película?');">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn-accion btn-eliminar">
-                                            Eliminar
-                                        </button>
-                                    </form>
-                                    {% endif %}
-
-                                </div>
-                            </td>
+    <div style="overflow-x: auto;">
+        <table id="tabla-peliculas">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Título</th>
+                    <th>Género</th>
+                    <th>Stock</th>
+                    <th>Estado</th>
+                    <th>Precio/Día</th>
+                    <th>Notas</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pelicula in peliculas %}
+                <tr data-estado="{{ pelicula.estado }}">
+                    <td>#{{ pelicula.id }}</td>
+                    <td><strong>{{ pelicula.titulo }}</strong></td>
+                    <td><span class="badge-genero">{{ pelicula.genero }}</span></td>
+                    <td><strong>{{ pelicula.cantidad }}</strong></td>
+                    <td>
+                        <span class="badge-estado estado-{{ pelicula.estado|slugify }}">
+                            {{ pelicula.estado }}
+                        </span>
+                    </td>
+                    <td>${{ pelicula.precio_renta }}</td>
+                    <td style="color: var(--text-muted); font-size: 0.88rem;">{{ pelicula.comentarios|default:"-" }}</td>
+                    <td>
+                        <div class="acciones-celda">
+                            {% if pelicula.cantidad > 0 %}
+                            <a href="{% url 'panel_caja' %}" class="btn btn-success btn-sm">Rentar</a>
                             {% endif %}
 
-                        </tr>
-                        {% empty %}
-                        <tr>
-                            <td colspan="9" class="no-data">No hay películas registradas aún.</td>
-                        </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% else %}
-            <p class="no-data">No tienes privilegios de selección (SELECT) para visualizar el catálogo.</p>
-            {% endif %}
-        </section>
-    </main>
+                            {% if perms.app_peliculas.change_pelicula %}
+                            <button type="button" class="btn btn-primary btn-sm" onclick='cargarEdicion(
+                                "{{ pelicula.id }}",
+                                "{{ pelicula.titulo|escapejs }}",
+                                "{{ pelicula.genero|escapejs }}",
+                                "{{ pelicula.proveedor }}",
+                                "{{ pelicula.cantidad }}",
+                                "{{ pelicula.precio_renta }}",
+                                "{{ pelicula.comentarios|escapejs }}"
+                            )'>Editar</button>
+                            {% endif %}
 
-    <script>
-        // Lógica para el formulario de consulta individual
-        document.getElementById('form-consulta').addEventListener('submit', async function (event) {
-            event.preventDefault();
+                            {% if perms.app_peliculas.delete_pelicula %}
+                            <form method="POST" action="{% url 'eliminar_pelicula' pelicula.id %}" style="margin:0;"
+                                  onsubmit="return confirm('¿Eliminar permanentemente {{ pelicula.titulo|escapejs }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger btn-sm">Eliminar</button>
+                            </form>
+                            {% endif %}
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="8" style="text-align: center; color: var(--text-muted);">No hay películas registradas.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p style="color: var(--text-muted); text-align: center;">No tienes privilegios de consulta (SELECT) asignados.</p>
+    {% endif %}
+</div>
+{% endblock %}
 
-            const id = document.getElementById('id').value;
-            const resultado = document.getElementById('resultado-consulta');
-            const texto = document.getElementById('resultado-texto');
+{% block extra_js %}
+<script>
+    function toggleFormulario(id) {
+        const el = document.getElementById(id);
+        el.style.display = (el.style.display === 'none') ? 'block' : 'none';
+    }
 
-            try {
-                const respuesta = await fetch(`/consultar/?id=${encodeURIComponent(id)}`);
-                const datos = await respuesta.json();
+    function filtrarTabla() {
+        const texto = document.getElementById('buscador').value.toLowerCase();
+        const estado = document.getElementById('filtro-estado').value;
+        const filas = document.querySelectorAll('#tabla-peliculas tbody tr');
 
-                resultado.style.display = 'block';
-
-                if (datos.encontrada) {
-                    texto.innerHTML = `
-                        <strong>ID:</strong> ${datos.id}<br>
-                        <strong>Título:</strong> ${datos.titulo}<br>
-                        <strong>Género:</strong> ${datos.genero}<br>
-                        <strong>Proveedor:</strong> ${datos.proveedor}<br>
-                        <strong>Cantidad:</strong> ${datos.cantidad}<br>
-                        <strong>Estado:</strong> ${datos.estado}<br>
-                        <strong>Precio Renta:</strong> $${datos.precio_renta}<br>
-                        <strong>Comentarios:</strong> ${datos.comentarios || 'Sin comentarios'}
-                    `;
-                } else {
-                    texto.textContent = datos.mensaje;
-                }
-
-            } catch (error) {
-                resultado.style.display = 'block';
-                texto.textContent = 'Ocurrió un error al realizar la consulta.';
-            }
+        filas.forEach(fila => {
+            const contenido = fila.textContent.toLowerCase();
+            const estadoFila = fila.getAttribute('data-estado') || '';
+            const coincideTexto = contenido.includes(texto);
+            const coincideEstado = !estado || estadoFila === estado;
+            fila.style.display = (coincideTexto && coincideEstado) ? '' : 'none';
         });
+    }
 
-        // Funciones para manejar la edición
-        function cargarEdicion(id, titulo, genero, proveedor, cantidad, estado, precio_renta, comentarios) {
-            // Mostrar formulario de edición y ocultar registro
-            document.getElementById('seccion-registro').style.display = 'none';
-            document.getElementById('seccion-edicion').style.display = 'block';
+    function cargarEdicion(id, titulo, genero, proveedor, cantidad, precio_renta, comentarios) {
+        const reg = document.getElementById('seccion-registro');
+        if (reg) reg.style.display = 'none';
 
-            // Rellenar campos
-            document.getElementById('edit-id-label').textContent = id;
-            document.getElementById('edit_id').value = id;
-            document.getElementById('edit_titulo').value = titulo;
-            document.getElementById('edit_genero').value = genero;
-            document.getElementById('edit_proveedor').value = proveedor;
-            document.getElementById('edit_cantidad').value = cantidad;
-            document.getElementById('edit_estado').value = estado;
-            document.getElementById('edit_precio_renta').value = precio_renta;
-            document.getElementById('edit_comentarios').value = comentarios;
+        const ed = document.getElementById('seccion-edicion');
+        ed.style.display = 'block';
 
-            // Desplazar la vista hacia el formulario de edición
-            document.getElementById('seccion-edicion').scrollIntoView({ behavior: 'smooth' });
-        }
+        document.getElementById('edit-id-label').textContent = id;
+        document.getElementById('edit_id').value = id;
+        document.getElementById('edit_titulo').value = titulo;
+        document.getElementById('edit_genero').value = genero;
+        document.getElementById('edit_proveedor').value = proveedor;
+        document.getElementById('edit_cantidad').value = cantidad;
+        document.getElementById('edit_precio_renta').value = precio_renta;
+        document.getElementById('edit_comentarios').value = comentarios;
 
-        function cancelarEdicion() {
-            document.getElementById('seccion-edicion').style.display = 'none';
-            document.getElementById('seccion-registro').style.display = 'block';
-        }
-    </script>
-</body>
+        ed.scrollIntoView({ behavior: 'smooth' });
+    }
 
-</html>
+    function cancelarEdicion() {
+        document.getElementById('seccion-edicion').style.display = 'none';
+        const reg = document.getElementById('seccion-registro');
+        if (reg) reg.style.display = 'block';
+    }
+</script>
+{% endblock %}

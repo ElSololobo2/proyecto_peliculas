@@ -1,136 +1,63 @@
-<!DOCTYPE html>
-<html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Respaldos y Restauración - Sistema de Películas</title>
-    <style>
-        body {
-            background-color: #0d1321;
-            color: #e2e8f0;
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            margin: 0;
-            padding: 30px;
-        }
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-        }
-        .top-bar {
-            background-color: #161f33;
-            padding: 15px 25px;
-            border-radius: 10px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 30px;
-            border: 1px solid #243049;
-        }
-        .btn {
-            padding: 10px 18px;
-            border-radius: 6px;
-            border: none;
-            font-weight: bold;
-            cursor: pointer;
-            text-decoration: none;
-            display: inline-block;
-            font-size: 14px;
-        }
-        .btn-back { background-color: #475569; color: white; }
-        .btn-back:hover { background-color: #334155; }
-        .btn-blue { background-color: #2563eb; color: white; width: 100%; text-align: center; box-sizing: border-box; }
-        .btn-blue:hover { background-color: #1d4ed8; }
-        .btn-amber { background-color: #d97706; color: white; width: 100%; }
-        .btn-amber:hover { background-color: #b45309; }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
-            gap: 24px;
-        }
-        .card {
-            background-color: #161f33;
-            border: 1px solid #243049;
-            border-radius: 10px;
-            padding: 25px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-        .card h3 {
-            color: #38bdf8;
-            margin-top: 0;
-            border-bottom: 1px solid #243049;
-            padding-bottom: 12px;
-        }
-        .card p {
-            color: #94a3b8;
-            line-height: 1.5;
-            font-size: 14px;
-        }
-        input[type="file"] {
-            background-color: #0d1321;
-            border: 1px solid #334155;
-            color: #e2e8f0;
-            padding: 10px;
-            border-radius: 6px;
-            width: 100%;
-            box-sizing: border-box;
-            margin-bottom: 15px;
-        }
-        .alert {
-            padding: 12px 18px;
-            border-radius: 6px;
-            margin-bottom: 20px;
-            font-weight: 500;
-        }
-        .alert-success { background-color: #065f46; color: #d1fae5; border: 1px solid #10b981; }
-        .alert-error { background-color: #7f1d1d; color: #fee2e2; border: 1px solid #ef4444; }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <div class="top-bar">
-            <span>Usuario activo: <strong>{{ request.user.username }}</strong></span>
-            <a href="javascript:history.back()" class="btn btn-back">← Volver a Administración</a>
-        </div>
+{% extends 'app_peliculas/base.html' %}
 
-        <h1 style="text-align: center; margin-bottom: 30px;">Respaldos y Restauración</h1>
+{% block title %}Respaldos BD - CineRent POS{% endblock %}
 
-        {% if messages %}
-            {% for message in messages %}
-                <div class="alert {% if message.tags == 'success' %}alert-success{% else %}alert-error{% endif %}">
-                    {{ message }}
-                </div>
-            {% endfor %}
-        {% endif %}
+{% block extra_css %}
+<style>
+    .backup-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 24px;
+    }
+    .backup-card {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .backup-card p { color: var(--text-muted); font-size: 0.94rem; }
+    input[type="file"] {
+        background-color: var(--bg-input);
+        border: 1px solid var(--border);
+        color: var(--text-main);
+        padding: 10px;
+        border-radius: 6px;
+        width: 100%;
+        margin-bottom: 16px;
+    }
+</style>
+{% endblock %}
 
-        <div class="grid">
-            <div class="card">
-                <div>
-                    <h3>Generar Respaldo (Backup)</h3>
-                    <p>
-                        Descarga una copia completa de la base de datos <strong>peliculas</strong> en formato <code>.sql</code>, incluyendo tablas, registros, procedimientos almacenados y triggers.
-                    </p>
-                </div>
-                <a href="{% url 'crear_respaldo' %}" class="btn btn-blue">Descargar Respaldo (.sql)</a>
+{% block content %}
+<div class="backup-grid">
+    <div class="card backup-card">
+        <div>
+            <div class="card-header">
+                <h2>Generar Respaldo (Backup)</h2>
             </div>
-
-            <div class="card">
-                <div>
-                    <h3>Restaurar Base de Datos</h3>
-                    <p>
-                        Selecciona un archivo <code>.sql</code> generado previamente para restaurar la información del sistema. <strong>Nota:</strong> Esto sobrescribirá los datos actuales.
-                    </p>
-                </div>
-                <form action="{% url 'restaurar_respaldo' %}" method="POST" enctype="multipart/form-data">
-                    {% csrf_token %}
-                    <input type="file" name="archivo_sql" accept=".sql" required>
-                    <button type="submit" class="btn btn-amber" onclick="return confirm('¿Estás seguro de restaurar la base de datos? Se reemplazarán los datos actuales.');">
-                        Subir y Restaurar
-                    </button>
-                </form>
-            </div>
+            <p>
+                Descarga una copia de seguridad completa de la base de datos en formato <code>.sql</code>, incluyendo tablas, registros, procedimientos almacenados y triggers.
+            </p>
         </div>
+        <a href="{% url 'crear_respaldo' %}" class="btn btn-primary" style="width: 100%;">Descargar Respaldo (.sql)</a>
     </div>
-</body>
-</html>
+
+    <div class="card backup-card">
+        <div>
+            <div class="card-header">
+                <h2>Restaurar Base de Datos</h2>
+            </div>
+            <p>
+                Selecciona un archivo <code>.sql</code> válido para restaurar el estado del sistema. <strong>Advertencia:</strong> Sobrescribirá los registros actuales.
+            </p>
+        </div>
+        <form action="{% url 'restaurar_respaldo' %}" method="POST" enctype="multipart/form-data">
+            {% csrf_token %}
+            <input type="file" name="archivo_sql" accept=".sql" required>
+            <button type="submit" class="btn btn-warning" style="width: 100%;"
+                    onclick="return confirm('¿Seguro que deseas restaurar la base de datos? Se reemplazarán los datos actuales.');">
+                Subir y Restaurar BD
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
