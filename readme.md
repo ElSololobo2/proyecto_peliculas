@@ -130,7 +130,9 @@ git push origin main
 ```
 
 
-INSTRUCCIONES PARA USAR EL GITHUB PASO A PASO SI YA TIENES TODO LO DE ARRIBA:
+
+
+## INSTRUCCIONES PARA USAR EL GITHUB PASO A PASO SI YA TIENES TODO LO DE ARRIBA:
 ### 1. Apunta a tu carpeta donde vas a trabajar
 ```
 cd proyecto_peliculas
