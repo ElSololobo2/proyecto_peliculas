@@ -129,7 +129,48 @@ git commit -m "Descripción de los cambios realizados"
 git push origin main
 ```
 
-Para descargar los cambios más recientes que haya subido tu compañero:
+
+INSTRUCCIONES PARA USAR EL GITHUB PASO A PASO SI YA TIENES TODO LO DE ARRIBA:
+### 1. Apunta a tu carpeta donde vas a trabajar
+```
+cd proyecto_peliculas
+```
+### 2. Necesitas usar el entorno
+```powershell
+  python -m venv venv
+  .\venv\Scripts\activate
+  ```
+### 3. Descarga los cambios que hemos hecho entre todos:
+```powershell
+git pull origin main
+```
+### 4. Genera las tablas necesarias en tu base de datos ejecutando:
+```powershell
+python manage.py migrate
+```
+### 5. Ejecutar el servidor para ver que todo funcione correctamente
+Inicia el servidor local de Django:
+```powershell
+python manage.py runserver
+```
+### 6. Antes de subir tus cambios:
+```powershell
+# 1. Verificar archivos modificados
+git status
+
+# 2. Agregar cambios
+git add .
+
+# 3. Guardar cambios localmente con un mensaje descriptivo
+git commit -m "Descripción de los cambios realizados"
+
+# 4. Enviar cambios a GitHub
+git push -u origin
+```
+
+
+
+### Para descargar los cambios más recientes que haya subido tu compañero:
 ```powershell
 git pull origin main
 ```
