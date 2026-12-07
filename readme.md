@@ -8,7 +8,7 @@ XAMPP ACTIVADO
 Abrimos CDM en WINDOWS:
 ipconfig
 
-Copiamos lo que tenemos en IPv4
+Copiamos lo que tenemos en IPv4 con acceso a WIFI o ETHERNET 
 Lo que tengamos en IPv4 lo vamos a usar poner en un url tanto para celular como para PC
 Ejemplos:
 IPhone:
