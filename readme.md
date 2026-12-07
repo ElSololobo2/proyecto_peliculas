@@ -2,6 +2,60 @@
 
 Un proyecto desarrollado en **Django** para la gestión y control de un catálogo de películas, integrado con base de datos relacional (compatible con MySQL/MariaDB) y un entorno de trabajo colaborativo mediante Git y GitHub.
 
+# Acceso a traves de la red local
+```
+XAMPP ACTIVADO
+Abrimos CDM en WINDOWS:
+ipconfig
+
+Copiamos lo que tenemos en IPv4
+Lo que tengamos en IPv4 lo vamos a usar poner en un url tanto para celular como para PC
+Ejemplos:
+IPhone:
+http://192.168.0.175:8000
+PC:
+copiamos lo que esta en la terminal cuando corremos el servidor
+```
+
+
+## INSTRUCCIONES PARA USAR EL GITHUB PASO A PASO SI YA TIENES TODO LO DE ARRIBA:
+### 1. Apunta a tu carpeta donde vas a trabajar
+```
+cd proyecto_peliculas
+```
+### 2. Necesitas usar el entorno
+```powershell
+  python -m venv venv
+  .\venv\Scripts\activate
+  ```
+### 3. Descarga los cambios que hemos hecho entre todos:
+```powershell
+git pull origin main
+```
+### 4. Genera las tablas necesarias en tu base de datos ejecutando:
+```powershell
+python manage.py migrate
+```
+### 5. Ejecutar el servidor para ver que todo funcione correctamente
+Inicia el servidor local de Django:
+```powershell
+python manage.py runserver
+```
+### 6. Antes de subir tus cambios:
+```powershell
+# 1. Verificar archivos modificados
+git status
+
+# 2. Agregar cambios
+git add .
+
+# 3. Guardar cambios localmente con un mensaje descriptivo
+git commit -m "Descripción de los cambios realizados"
+
+# 4. Enviar cambios a GitHub
+git push -u origin
+```
+
 ---
 
 ## 📂 Estructura del Proyecto
@@ -128,49 +182,6 @@ git commit -m "Descripción de los cambios realizados"
 # 4. Enviar cambios a GitHub
 git push origin main
 ```
-
-
-
-
-## INSTRUCCIONES PARA USAR EL GITHUB PASO A PASO SI YA TIENES TODO LO DE ARRIBA:
-### 1. Apunta a tu carpeta donde vas a trabajar
-```
-cd proyecto_peliculas
-```
-### 2. Necesitas usar el entorno
-```powershell
-  python -m venv venv
-  .\venv\Scripts\activate
-  ```
-### 3. Descarga los cambios que hemos hecho entre todos:
-```powershell
-git pull origin main
-```
-### 4. Genera las tablas necesarias en tu base de datos ejecutando:
-```powershell
-python manage.py migrate
-```
-### 5. Ejecutar el servidor para ver que todo funcione correctamente
-Inicia el servidor local de Django:
-```powershell
-python manage.py runserver
-```
-### 6. Antes de subir tus cambios:
-```powershell
-# 1. Verificar archivos modificados
-git status
-
-# 2. Agregar cambios
-git add .
-
-# 3. Guardar cambios localmente con un mensaje descriptivo
-git commit -m "Descripción de los cambios realizados"
-
-# 4. Enviar cambios a GitHub
-git push -u origin
-```
-
-
 
 ### Para descargar los cambios más recientes que haya subido tu compañero:
 ```powershell
