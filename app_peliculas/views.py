@@ -1,3 +1,15 @@
+import os #Respaldos y Restauraciones
+import shutil
+import subprocess
+
+from datetime import datetime
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required, user_passes_test
+from django.http import HttpResponse
+from django.shortcuts import render, redirect #Aqui termina lo de Respaldos y Restauraciones
+
+
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
@@ -294,3 +306,96 @@ def eliminar_usuario(request, user_id):
     messages.success(request, f'Cuenta "{nombre}" eliminada.')
     return redirect('administrar_usuarios') 
 
+# ==========================================================================
+# 5. RESPALDOS Y RESTAURACIONES DE LA BASE DE DATOS
+# ==========================================================================
+
+# Función auxiliar para encontrar mysqldump.exe o mysql.exe (soporta PATH y XAMPP por defecto)
+def obtener_ejecutable_mysql(nombre_exe):
+    ruta_path = shutil.which(nombre_exe)
+    if ruta_path:
+        return ruta_path
+    ruta_xampp = os.path.join(r"C:\xampp\mysql\bin", f"{nombre_exe}.exe")
+    if os.path.exists(ruta_xampp):
+        return ruta_xampp
+    return nombre_exe
+
+# Verifica que solo administradores entren (puedes quitar el decorador @user_passes_test si aún no configuran roles)
+def es_admin(user):
+    return user.is_staff or user.is_superuser
+
+
+@login_required
+@user_passes_test(es_admin)
+def panel_respaldos(request):
+    return render(request, 'app_peliculas/respaldos.html')
+
+@login_required
+@user_passes_test(es_admin)
+def crear_respaldo(request):
+    db = settings.DATABASES['default']
+    mysqldump_path = obtener_ejecutable_mysql('mysqldump')
+    
+    fecha = datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
+    nombre_archivo = f"respaldo_{db['NAME']}_{fecha}.sql"
+
+    # --routines y --triggers aseguran que se guarden tus procedimientos y triggers
+    comando = [
+        mysqldump_path,
+        f"--host={db.get('HOST', 'localhost')}",
+        f"--port={db.get('PORT', '3306')}",
+        f"--user={db['USER']}",
+        "--routines",
+        "--triggers",
+        "--single-transaction",
+        db['NAME']
+    ]
+
+    if db.get('PASSWORD'):
+        comando.insert(4, f"--password={db['PASSWORD']}")
+
+    try:
+        resultado = subprocess.run(comando, capture_output=True, text=True, check=True, encoding='utf-8')
+        response = HttpResponse(resultado.stdout, content_type='application/sql; charset=utf-8')
+        response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+        return response
+    except FileNotFoundError:
+        messages.error(request, "No se encontró 'mysqldump'. Verifica que XAMPP/MySQL esté instalado.")
+        return redirect('panel_respaldos')
+    except subprocess.CalledProcessError as e:
+        messages.error(request, f"Error al generar respaldo: {e.stderr}")
+        return redirect('panel_respaldos')
+
+@login_required
+@user_passes_test(es_admin)
+def restaurar_respaldo(request):
+    if request.method == 'POST' and request.FILES.get('archivo_sql'):
+        archivo = request.FILES['archivo_sql']
+        
+        if not archivo.name.endswith('.sql'):
+            messages.error(request, "Por favor sube un archivo válido con extensión .sql")
+            return redirect('panel_respaldos')
+
+        db = settings.DATABASES['default']
+        mysql_path = obtener_ejecutable_mysql('mysql')
+
+        comando = [
+            mysql_path,
+            f"--host={db.get('HOST', 'localhost')}",
+            f"--port={db.get('PORT', '3306')}",
+            f"--user={db['USER']}",
+            db['NAME']
+        ]
+
+        if db.get('PASSWORD'):
+            comando.insert(4, f"--password={db['PASSWORD']}")
+
+        try:
+            contenido_sql = archivo.read().decode('utf-8')
+            subprocess.run(comando, input=contenido_sql, text=True, check=True, capture_output=True, encoding='utf-8')
+            messages.success(request, f"Base de datos restaurada correctamente desde '{archivo.name}'.")
+        except Exception as e:
+            error_msg = e.stderr if hasattr(e, 'stderr') and e.stderr else str(e)
+            messages.error(request, f"Error al restaurar la base de datos: {error_msg}")
+
+    return redirect('panel_respaldos')

@@ -15,4 +15,9 @@ urlpatterns = [
     path('usuarios/', views.administrar_usuarios, name='administrar_usuarios'),
     path('usuarios/permisos/<int:user_id>/', views.actualizar_permisos, name='actualizar_permisos'),
     path('usuarios/eliminar/<int:user_id>/', views.eliminar_usuario, name='eliminar_usuario'),
+    
+    # Módulo de respaldos de la base de datos 
+    path('respaldos/', views.panel_respaldos, name='panel_respaldos'),
+    path('respaldos/crear/', views.crear_respaldo, name='crear_respaldo'),
+    path('respaldos/restaurar/', views.restaurar_respaldo, name='restaurar_respaldo'),
 ]
